@@ -1,16 +1,27 @@
-import express from "express";
+import express from 'express';
 import {
   createCategory,
   getAllCategories,
+  getCategoryById,
   updateCategory,
   deleteCategory,
-} from "../controllers/category.controller";
+} from '../controllers/category.controller';
 
 const router = express.Router();
 
-router.post("/", createCategory);
-router.get("/", getAllCategories);
-router.patch("/:id", updateCategory);
-router.delete("/:id", deleteCategory);
+// Create (no tenant param because we determine tenant from companyId in payload)
+router.post('/', createCategory);
+
+// Read all categories for a tenant
+router.get('/:tenantId', getAllCategories);
+
+// Read one
+router.get('/:tenantId/:categoryId', getCategoryById);
+
+// Update
+router.put('/:tenantId/:categoryId', updateCategory);
+
+// Delete
+router.delete('/:tenantId/:categoryId', deleteCategory);
 
 export default router;

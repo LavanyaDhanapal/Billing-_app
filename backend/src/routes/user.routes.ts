@@ -1,19 +1,24 @@
-// src/routes/user.route.ts
 import express from 'express';
 import {
-  createUser,
-  getAllUsers,
-  updateUser,
-  deleteUser,
+  register,
+  login,
+  getAllTenantUsers,
+  deleteUserById,
+  updateUserById,
+  getUserById,
+  getUsersInTenant
 } from '../controllers/user.controller';
-import { loginUser } from '../controllers/login.controller'; // ✅ Use correct login controller
+import { getAllUsers } from '../services/user.service';
 
 const router = express.Router();
 
-router.post('/login', loginUser);     // POST /api/users/login
-router.post('/', createUser);         // POST /api/users
-router.get('/', getAllUsers);         // GET /api/users
-router.patch('/:id', updateUser);     // PATCH /api/users/:id
-router.delete('/:id', deleteUser);    // DELETE /api/users/:id
+router.post('/register', register);
+router.post('/login', login);
+router.get('/:tenantId/users', getAllUsers);
+router.get('/:tenantId/users/:userId', getUserById);
+router.get('/users/all-tenants', getAllTenantUsers);
+router.get('/:tenantId/users', getUsersInTenant); // ✅ Use controller, not service
+router.put('/:tenantId/users/:userId', updateUserById);
+router.delete('/:tenantId/users/:userId', deleteUserById);
 
 export default router;

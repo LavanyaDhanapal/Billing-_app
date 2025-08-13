@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 
 // SuperAdmin Pages
 import Login from "./components/SuperAdmin/Login/Login";
@@ -23,6 +23,7 @@ const App = () => {
   const [token, setToken] = useState<string | null>(null);
   const [companyId, setCompanyId] = useState<number | null>(null);
   const [tenantId, setTenantId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const storedToken = localStorage.getItem("token");
@@ -32,65 +33,58 @@ const App = () => {
     if (storedToken) setToken(storedToken);
     if (storedCompanyId) setCompanyId(Number(storedCompanyId));
     if (storedTenantId) setTenantId(storedTenantId);
+
+    setLoading(false);
   }, []);
+
+  if (loading) {
+    return <p>Loading app...</p>; // You can replace with a spinner or splash screen
+  }
 
   return (
     <Router>
       <Routes>
-        {/* SuperAdmin Auth */}
+        {/* Public Routes */}
         <Route path="/superadmin/login" element={<Login />} />
         <Route path="/superadmin/register" element={<Register />} />
 
-        {/* SuperAdmin Dashboard and Layout */}
-        <Route path="/" element={<SuperAdminHome />}>
-          <Route index element={<Dashboard />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route
-            path="create-company"
-            element={
-              <CreateCompany setCompanyId={setCompanyId} setToken={setToken} />
-            }
-          />
-          <Route path="company-list" element={<CompanyList />} />
-
-          {/* User and Master routes only when selected */}
-          {companyId && tenantId && (
-            <>
-              <Route
-                path="user-form"
-                element={
-                  <UserForm
-                    companyId={companyId}
-                    tenantId={tenantId}
-                    onSuccess={() => console.log("✅ User created")}
-                  />
-                }
-              />
-              <Route
-                path="user-list"
-                element={<UserList tenantId={tenantId} />}
-              />
-              <Route
-                path="product-creation"
-                element={
-                  <ProductCreation
-                    companyId={companyId}
-                    tenantId={tenantId}
-                  />
-                }
-              />
-              <Route
-                path="category-manager"
-                element={
-                  <CategoryManager
-                    companyId={companyId}
-                    tenantId={tenantId}
-                  />
-                }
-              />
-            </>
-          )}
-        </Route>
+        {/* Protected Routes */}
+        {companyId && tenantId && token ? (
+          <Route path="/" element={<SuperAdminHome />}>
+            <Route index element={<Dashboard />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route
+              path="create-company"
+              element={<CreateCompany setCompanyId={setCompanyId} setToken={setToken} />}
+            />
+            <Route path="company-list" element={<CompanyList />} />
+            <Route
+              path="user-form"
+              element={
+                <UserForm
+                  companyId={companyId}
+                  tenantId={tenantId}
+                  onSuccess={() => console.log("✅ User created")}
+                />
+              }
+            />
+            <Route path="user-list" element={<UserList tenantId={tenantId} token={token} />} />
+            <Route
+              path="product-creation"
+              element={<ProductCreation companyId={companyId} tenantId={tenantId} />}
+            />
+            <Route
+              path="category-manager"
+              element={<CategoryManager companyId={companyId} tenantId={tenantId} />}
+            />
+          </Route>
+        ) : (
+          // Redirect to login if not authenticated or IDs missing
+          <>
+            <Route path="/" element={<Navigate to="/superadmin/login" replace />} />
+            <Route path="*" element={<Navigate to="/superadmin/login" replace />} />
+          </>
+        )}
       </Routes>
     </Router>
   );

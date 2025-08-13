@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+// src/components/CreateCompany.tsx
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './CreateCompany.scss';
 import { toast, ToastContainer } from 'react-toastify';
@@ -21,17 +22,26 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
   });
 
   const [loginData, setLoginData] = useState({
-    email: '',
-    password: '',
+    tenantId: '',
+    adminEmail: '',
+    adminPassword: '',
   });
 
   const [errors, setErrors] = useState({
     name: '',
     adminEmail: '',
     adminPassword: '',
-    email: '',
-    password: '',
+    tenantId: '',
+    adminEmailLogin: '',
+    adminPasswordLogin: '',
   });
+
+  useEffect(() => {
+    const savedTenantId = localStorage.getItem('tenantId');
+    if (savedTenantId) {
+      setLoginData((prev) => ({ ...prev, tenantId: savedTenantId }));
+    }
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -40,16 +50,16 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
     const { name, value } = e.target;
     if (type === 'register') {
       setRegisterData((prev) => ({ ...prev, [name]: value }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
     } else {
       setLoginData((prev) => ({ ...prev, [name]: value }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
   const validateRegister = () => {
     let isValid = true;
     const newErrors = { name: '', adminEmail: '', adminPassword: '' };
-
     if (!registerData.name.trim()) {
       newErrors.name = 'Company name is required';
       isValid = false;
@@ -68,27 +78,28 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
       newErrors.adminPassword = 'Password must be at least 6 characters';
       isValid = false;
     }
-
     setErrors((prev) => ({ ...prev, ...newErrors }));
     return isValid;
   };
 
   const validateLogin = () => {
     let isValid = true;
-    const newErrors = { email: '', password: '' };
-
-    if (!loginData.email.trim()) {
-      newErrors.email = 'Email is required';
-      isValid = false;
-    } else if (!/^\S+@\S+\.\S+$/.test(loginData.email)) {
-      newErrors.email = 'Invalid email format';
+    const newErrors = { tenantId: '', adminEmail: '', adminPassword: '' };
+    if (!loginData.tenantId.trim()) {
+      newErrors.tenantId = 'Tenant ID is required';
       isValid = false;
     }
-    if (!loginData.password.trim()) {
-      newErrors.password = 'Password is required';
+    if (!loginData.adminEmail.trim()) {
+      newErrors.adminEmail = 'Email is required';
+      isValid = false;
+    } else if (!/^\S+@\S+\.\S+$/.test(loginData.adminEmail)) {
+      newErrors.adminEmail = 'Invalid email format';
       isValid = false;
     }
-
+    if (!loginData.adminPassword.trim()) {
+      newErrors.adminPassword = 'Password is required';
+      isValid = false;
+    }
     setErrors((prev) => ({ ...prev, ...newErrors }));
     return isValid;
   };
@@ -96,27 +107,24 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateRegister()) return;
-    setLoading(true);
 
+    setLoading(true);
     try {
       const response = await fetch('http://localhost:3001/api/companies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(registerData),
       });
-
       const result = await response.json();
 
       if (response.ok) {
         toast.success(`✅ Company "${result.company.name}" registered! Please login.`);
-
-        // Fill login fields for convenience
+        localStorage.setItem('tenantId', result.company.tenantId);
         setLoginData({
-          email: registerData.adminEmail,
-          password: registerData.adminPassword,
+          tenantId: result.company.tenantId,
+          adminEmail: registerData.adminEmail,
+          adminPassword: registerData.adminPassword,
         });
-
-        // Switch to login screen
         setIsLogin(true);
       } else {
         toast.error(result.error || '❌ Registration failed');
@@ -131,30 +139,23 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateLogin()) return;
-    setLoading(true);
 
+    setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/login', {
+      const response = await fetch('http://localhost:3001/api/companies/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          adminEmail: loginData.email,
-          adminPassword: loginData.password,
-        }),
+        body: JSON.stringify(loginData),
       });
-
       const result = await response.json();
 
       if (response.ok) {
         toast.success('✅ Login successful');
-
         localStorage.setItem('token', result.token);
-        localStorage.setItem('companyId', result.companyId.toString());
-        localStorage.setItem('tenantId', result.tenantId);
-
-        setCompanyId(result.companyId);
+        localStorage.setItem('companyId', result.company.id?.toString() || '');
+        localStorage.setItem('tenantId', result.company.tenantId || '');
+        setCompanyId(result.company.id);
         setToken(result.token);
-
         navigate('/user-list');
       } else {
         toast.error(result.error || '❌ Login failed');
@@ -181,6 +182,7 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
                 value={registerData.name}
                 onChange={(e) => handleChange(e, 'register')}
                 className={errors.name ? 'error' : ''}
+                autoComplete="organization"
               />
               {errors.name && <small className="error-text">{errors.name}</small>}
             </div>
@@ -193,6 +195,7 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
                 value={registerData.adminEmail}
                 onChange={(e) => handleChange(e, 'register')}
                 className={errors.adminEmail ? 'error' : ''}
+                autoComplete="email"
               />
               {errors.adminEmail && <small className="error-text">{errors.adminEmail}</small>}
             </div>
@@ -205,54 +208,51 @@ const CreateCompany: React.FC<CreateCompanyProps> = ({ setCompanyId, setToken })
                 value={registerData.adminPassword}
                 onChange={(e) => handleChange(e, 'register')}
                 className={errors.adminPassword ? 'error' : ''}
+                autoComplete="new-password"
               />
-              {errors.adminPassword && (
-                <small className="error-text">{errors.adminPassword}</small>
-              )}
+              {errors.adminPassword && <small className="error-text">{errors.adminPassword}</small>}
             </div>
           </>
         )}
 
         {isLogin && (
           <>
+            <input type="hidden" name="tenantId" value={loginData.tenantId} />
+
             <div className="form-group">
-              <label>Email *</label>
+              <label>Admin Email *</label>
               <input
                 type="email"
-                name="email"
-                value={loginData.email}
+                name="adminEmail"
+                value={loginData.adminEmail}
                 onChange={(e) => handleChange(e, 'login')}
-                className={errors.email ? 'error' : ''}
+                className={errors.adminEmail ? 'error' : ''}
+                autoComplete="email"
               />
-              {errors.email && <small className="error-text">{errors.email}</small>}
+              {errors.adminEmail && <small className="error-text">{errors.adminEmail}</small>}
             </div>
 
             <div className="form-group">
-              <label>Password *</label>
+              <label>Admin Password *</label>
               <input
                 type="password"
-                name="password"
-                value={loginData.password}
+                name="adminPassword"
+                value={loginData.adminPassword}
                 onChange={(e) => handleChange(e, 'login')}
-                className={errors.password ? 'error' : ''}
+                className={errors.adminPassword ? 'error' : ''}
+                autoComplete="current-password"
               />
-              {errors.password && <small className="error-text">{errors.password}</small>}
+              {errors.adminPassword && <small className="error-text">{errors.adminPassword}</small>}
             </div>
           </>
         )}
 
         <button type="submit" disabled={loading}>
-          {loading
-            ? isLogin
-              ? 'Logging in...'
-              : 'Registering...'
-            : isLogin
-            ? 'Login'
-            : 'Register'}
+          {loading ? (isLogin ? 'Logging in...' : 'Registering...') : (isLogin ? 'Login' : 'Register')}
         </button>
       </form>
 
-      <p className="toggle-link" onClick={() => setIsLogin(!isLogin)}>
+      <p className="toggle-link" onClick={() => setIsLogin(!isLogin)} style={{ cursor: 'pointer' }}>
         {isLogin ? '← New company? Register here' : '→ Already have an account? Login'}
       </p>
 

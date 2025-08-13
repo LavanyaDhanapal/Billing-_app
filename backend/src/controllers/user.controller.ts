@@ -1,75 +1,100 @@
-// src/controllers/user.controller.ts
-import { Request, Response } from 'express';
+import { Request, Response } from "express";
 import {
-  createUser as createUserService,
+  registerUser,
+  loginUser,
+  getAllUsers,
   getUsers,
-  updateUserById,
-  deleteUserById,
-} from '../services/user.service';
+  updateUser,
+  deleteUser,
+  getAllTenantUsersService
+} from "../services/user.service";
 
-export const createUser = async (req: Request, res: Response) => {
+// 🔐 Register a new user
+export const register = async (req: Request, res: Response) => {
   try {
-    const { tenantId, name, email, password, role, companyId } = req.body;
-
-    if (!tenantId || !name || !email || !password || !role || !companyId) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    const result = await registerUser(req.body);
+    if (result.success) {
+      return res.status(201).json(result);
+    } else {
+      return res.status(400).json(result);
     }
-
-    const user = await createUserService({ tenantId, name, email, password, role, companyId });
-    res.status(201).json({ message: 'User created', user });
-  } catch (error) {
-    console.error('❌ Error creating user:', error);
-    res.status(500).json({ error: 'Internal server error' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
-export const getAllUsers = async (req: Request, res: Response) => {
+// 🔐 Login user
+export const login = async (req: Request, res: Response) => {
   try {
-    const { tenantId } = req.query;
-
-    if (!tenantId || typeof tenantId !== 'string') {
-      return res.status(400).json({ error: 'tenantId is required as query param' });
+    const { email, password } = req.body;
+    const result = await loginUser(email, password);
+    if (result.success) {
+      return res.status(200).json(result);
+    } else {
+      return res.status(401).json(result);
     }
-
-    const users = await getUsers(tenantId);
-    res.json(users);
-  } catch (error) {
-    console.error('❌ Error getting users:', error);
-    res.status(500).json({ error: 'Internal server error' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
-export const updateUser = async (req: Request, res: Response) => {
+// 🏢 Get all users in a tenant
+export const getUsersInTenant = async (req: Request, res: Response) => {
   try {
-    const { tenantId } = req.query;
-    const userId = parseInt(req.params.id);
-    const data = req.body;
-
-    if (!tenantId || typeof tenantId !== 'string') {
-      return res.status(400).json({ error: 'tenantId is required as query param' });
-    }
-
-    const user = await updateUserById(tenantId, userId, data);
-    res.json({ message: 'User updated', user });
-  } catch (error) {
-    console.error('❌ Error updating user:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    const { tenantId } = req.params;
+    const result = await getAllUsers(tenantId);
+    return res.status(result.success ? 200 : 404).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
-export const deleteUser = async (req: Request, res: Response) => {
+// 🧑 Get single user by ID in a tenant
+export const getUserById = async (req: Request, res: Response) => {
   try {
-    const { tenantId } = req.query;
-    const userId = parseInt(req.params.id);
+    const { tenantId, userId } = req.params;
+    const result = await getUsers(tenantId, parseInt(userId));
+    return res.status(result.success ? 200 : 404).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
 
-    if (!tenantId || typeof tenantId !== 'string') {
-      return res.status(400).json({ error: 'tenantId is required as query param' });
-    }
+// ✏️ Update user
+export const updateUserById = async (req: Request, res: Response) => {
+  try {
+    const { tenantId, userId } = req.params;
+    const result = await updateUser(tenantId, parseInt(userId), req.body);
+    return res.status(result.success ? 200 : 404).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
 
-    const user = await deleteUserById(tenantId, userId);
-    res.json({ message: 'User deleted', user });
-  } catch (error) {
-    console.error('❌ Error deleting user:', error);
-    res.status(500).json({ error: 'Internal server error' });
+// ❌ Delete user
+export const deleteUserById = async (req: Request, res: Response) => {
+  try {
+    const { tenantId, userId } = req.params;
+    const result = await deleteUser(tenantId, parseInt(userId));
+    return res.status(result.success ? 200 : 404).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const getAllTenantUsers = async (_req: Request, res: Response) => {
+  try {
+    const { users, skippedTenants } = await getAllTenantUsersService();
+    return res.status(200).json({
+      success: true,
+      users,
+      skippedTenants, // Optional: remove if not needed in response
+    });
+  } catch (error: any) {
+    console.error("❌ Error fetching all tenant users:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch all tenant users",
+    });
   }
 };

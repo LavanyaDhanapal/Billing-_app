@@ -1,23 +1,25 @@
-import { Router } from 'express';
-import { login } from '../controllers/auth.controller';
+import express from 'express';
 import {
   createCompany,
   getCompanies,
   getCompanyById,
   patchCompanyById,
-  deleteCompanyById
+  deleteCompanyById,
 } from '../controllers/company.controller';
 
-const router = Router();
+import { loginCompany, registerCompany } from '../controllers/companyLogin.controller';
 
-// Auth
-router.post('/login', login);
+const router = express.Router();
 
-// Company
+// Company CRUD routes
 router.post('/companies', createCompany);
 router.get('/companies', getCompanies);
 router.get('/companies/:id', getCompanyById);
 router.patch('/companies/:id', patchCompanyById);
 router.delete('/companies/:id', deleteCompanyById);
+
+// Auth routes
+router.post('/login', loginCompany);
+router.post('/register', registerCompany);
 
 export default router;
